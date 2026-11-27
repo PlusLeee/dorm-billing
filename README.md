@@ -4,6 +4,10 @@
 - 学号姓名：202401050475 李佳浩
 - 说明：本项目按老师要求使用 AI（Claude Code）辅助生成。代码为单文件 `index.html`，无需安装任何环境即可运行。
 
+## 在线访问
+
+👉 **https://plusleee.github.io/dorm-billing/**
+
 ## 运行方法
 
 - 直接双击 `index.html`，用任意现代浏览器（Chrome / Edge / Firefox）打开即可。
