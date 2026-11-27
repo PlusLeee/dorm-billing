@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>宿舍水电费登记</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💧</text></svg>">
+<style>
+/* ============ 设计令牌（浅色 / 深色） ============ */
+:root{
+  color-scheme:light;
+  --page:#f9f9f7; --surface:#fcfcfb; --input-bg:#ffffff;
+  --ink:#0b0b0b; --ink-2:#52514e; --muted:#898781;
+  --hairline:#e1e0d9; --baseline:#c3c2b7; --border:rgba(11,11,11,.14);
+  --accent:#2a78d6; --accent-hover:#256abf; --accent-ink:#ffffff;
+  --ring:rgba(42,120,214,.16);
+  --s-elec:#2a78d6; --s-water:#eb6834;
+  --good:#006300; --critical:#d03b3b;
+  --hint-bg:#e9f1fb; --warn-bg:rgba(250,178,25,.22);
+  --tabs-bg:rgba(11,11,11,.05); --row-hover:rgba(11,11,11,.035);
+  --shadow:0 1px 2px rgba(11,11,11,.05),0 4px 16px rgba(11,11,11,.07);
+  --toast-bg:#0b0b0b; --toast-ink:#f0efec;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#0d0d0d; --surface:#1a1a19; --input-bg:#262625;
+  --ink:#f0efec; --ink-2:#c3c2b7; --muted:#898781;
+  --hairline:#2c2c2a; --baseline:#383835; --border:rgba(255,255,255,.14);
+  --accent:#3987e5; --accent-hover:#5598e7; --accent-ink:#ffffff;
+  --ring:rgba(57,135,229,.28);
+  --s-elec:#3987e5; --s-water:#5693ee;
+  --good:#0ca30c; --critical:#d03b3b;
+  --hint-bg:#1d2a3d; --warn-bg:rgba(250,178,25,.16);
+  --tabs-bg:rgba(255,255,255,.06); --row-hover:rgba(255,255,255,.04);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.4);
+  --toast-bg:#2c2c2a; --toast-ink:#f0efec;
+}
+@media (prefers-color-scheme:dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme:dark;
+    --page:#0d0d0d; --surface:#1a1a19; --input-bg:#262625;
+    --ink:#f0efec; --ink-2:#c3c2b7; --muted:#898781;
+    --hairline:#2c2c2a; --baseline:#383835; --border:rgba(255,255,255,.14);
+    --accent:#3987e5; --accent-hover:#5598e7; --accent-ink:#ffffff;
+    --ring:rgba(57,135,229,.28);
+    --s-elec:#3987e5; --s-water:#5693ee;
+    --good:#0ca30c; --critical:#d03b3b;
+    --hint-bg:#1d2a3d; --warn-bg:rgba(250,178,25,.16);
+    --tabs-bg:rgba(255,255,255,.06); --row-hover:rgba(255,255,255,.04);
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.4);
+    --toast-bg:#2c2c2a; --toast-ink:#f0efec;
+  }
+}
+
+/* ============ 基础 ============ */
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--page);color:var(--ink);line-height:1.55;
+  font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.container{max-width:1000px;margin:0 auto;padding:24px 18px 64px}
+.view{display:none}
+.view.active{display:block}
+h1,h2,h3{margin:0;line-height:1.35}
+.sub{color:var(--muted)}
+
+/* ============ 顶栏 ============ */
+.topbar{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--hairline)}
+.topbar-inner{max-width:1000px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:800;color:var(--ink);text-decoration:none}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.tabs{display:flex;gap:6px;padding:4px;background:var(--tabs-bg);border:1px solid var(--border);border-radius:12px}
+.tab{border:0;background:transparent;color:var(--ink-2);font-size:14px;font-weight:600;padding:7px 14px;border-radius:9px;cursor:pointer}
+.tab:hover{color:var(--ink)}
+.tab.active{background:var(--accent);color:var(--accent-ink)}
+.icon-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-size:17px;cursor:pointer}
+
+/* ============ 卡片与标题 ============ */
+.page-head{margin:6px 0 18px}
+.page-head h1{font-size:22px;margin-bottom:4px}
+.page-head p{margin:0;font-size:14px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:22px}
+.card h2,.card h3{margin:0 0 16px;font-size:17px}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.card-head h3{margin:0;font-size:15.5px}
+
+/* ============ 表单 ============ */
+.entry-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:20px;align-items:start}
+.preview{position:sticky;top:76px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;font-weight:600;color:var(--ink-2);margin-bottom:6px}
+.field input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--input-bg);color:var(--ink);font-size:14.5px;transition:border-color .15s,box-shadow .15s}
+.field input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--ring)}
+.field input.invalid{border-color:var(--critical)}
+.err{color:var(--critical);font-size:12px;min-height:16px;margin:4px 0 0}
+.btn-primary{border:0;background:var(--accent);color:var(--accent-ink);font-size:15px;font-weight:700;padding:12px 16px;border-radius:12px;cursor:pointer;transition:background .15s,transform .05s}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-primary:active{transform:translateY(1px)}
+#bill-form .btn-primary{width:100%}
+
+/* ============ 费用预览 ============ */
+.pv-group{margin-bottom:14px}
+.pv-head{font-weight:700;font-size:14px;margin-bottom:6px}
+.pv-line{display:flex;justify-content:space-between;font-size:13.5px;padding:4px 0}
+.pv-line span{color:var(--ink-2)}
+.pv-line b{font-variant-numeric:tabular-nums}
+.pv-total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--hairline);padding-top:12px;margin-top:4px}
+.pv-total span{font-weight:700}
+.pv-total b{font-size:24px;font-weight:800;letter-spacing:-.01em}
+.pv-note{margin-top:10px;font-size:12.5px;color:var(--ink-2)}
+.pv-note p{margin:8px 0 0;background:var(--hint-bg);border-radius:8px;padding:8px 10px}
+.pv-note p.warn{background:var(--warn-bg)}
+
+/* ============ 最近录入 ============ */
+.recent-card{margin-top:20px}
+.recent-list{list-style:none;margin:0;padding:0}
+.recent-list li.empty{padding:18px;text-align:center;color:var(--muted);font-size:14px}
+.recent-item{display:flex;align-items:center;gap:12px;padding:10px 8px;border-bottom:1px solid var(--hairline);cursor:pointer;border-radius:8px;flex-wrap:wrap}
+.recent-item:last-child{border-bottom:0}
+.recent-item:hover{background:var(--row-hover)}
+.r-dorm{font-weight:700;font-size:13px;padding:2px 10px;border-radius:999px;background:var(--hint-bg)}
+.r-month{font-size:13.5px;color:var(--ink-2)}
+.r-detail{font-size:13px;color:var(--muted)}
+.r-total{margin-left:auto;font-variant-numeric:tabular-nums}
+
+/* ============ 查询页 ============ */
+.search-row{display:flex;gap:10px}
+.search-row input{flex:1;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--input-bg);color:var(--ink);font-size:14.5px}
+.search-row input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--ring)}
+.btn-primary.btn-sm{padding:11px 22px;border-radius:10px;font-size:14.5px;white-space:nowrap}
+.chips-label{margin:14px 0 0;font-size:12.5px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chip{border:1px solid var(--border);background:var(--input-bg);color:var(--ink-2);padding:6px 14px;border-radius:999px;font-size:13px;cursor:pointer}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip.active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+/* ============ 查询结果 ============ */
+.result-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:16px 22px;flex-wrap:wrap}
+.result-head h2{margin:0;font-size:16.5px}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}
+.stat{display:flex;flex-direction:column;gap:6px;padding:16px 18px}
+.st-label{font-size:12.5px;color:var(--muted)}
+.st-value{font-size:22px;font-weight:700;letter-spacing:-.01em}
+.st-value small{font-size:13px;font-weight:600;color:var(--ink-2)}
+.st-delta{font-size:12px;color:var(--ink-2)}
+.chart-card,.table-card{margin-bottom:16px}
+
+/* ============ 图表 ============ */
+.chart-wrap{position:relative}
+.chart-svg{width:100%;height:auto;display:block}
+.chart-svg text{font-family:inherit}
+.chart-svg .grid{stroke:var(--hairline);stroke-width:1}
+.chart-svg .base{stroke:var(--baseline);stroke-width:1}
+.chart-svg .ax-y,.chart-svg .ax-x{fill:var(--muted);font-size:11.5px}
+.chart-svg .ax-y{font-variant-numeric:tabular-nums}
+.chart-svg .tip-val{fill:var(--ink-2);font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.bar-seg{transition:filter .15s ease}
+.bar-seg.hot{filter:brightness(1.09)}
+.s-elec{fill:var(--s-elec);background:var(--s-elec)}
+.s-water{fill:var(--s-water);background:var(--s-water)}
+.bar-hit{outline:none;cursor:default}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--ink-2)}
+.lg{display:flex;align-items:center;gap:6px}
+.sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+.chart-tip{position:absolute;z-index:6;min-width:150px;background:var(--toast-bg);color:var(--toast-ink);padding:10px 13px;border-radius:10px;box-shadow:var(--shadow);font-size:13px;line-height:1.7;pointer-events:none;white-space:nowrap}
+.tip-title{font-weight:700;margin-bottom:2px;opacity:.92}
+.tip-row{display:flex;align-items:center;gap:6px}
+.tip-key{width:12px;height:2px;border-radius:2px;flex:none}
+.tip-row b{margin-left:2px;font-variant-numeric:tabular-nums}
+.tip-label{opacity:.75}
+.tip-total{display:flex;justify-content:space-between;gap:18px;margin-top:4px;padding-top:5px;border-top:1px solid rgba(255,255,255,.18);font-weight:700}
+
+/* ============ 表格 ============ */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{font-size:12px;color:var(--muted);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--baseline);white-space:nowrap}
+td{font-size:13.5px;color:var(--ink-2);padding:10px;border-bottom:1px solid var(--hairline);white-space:nowrap}
+td b,tfoot td{color:var(--ink)}
+tr:hover td{background:var(--row-hover)}
+tfoot td{font-weight:700;border-top:1px solid var(--baseline);border-bottom:0}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+th.n{text-align:right}
+.del{background:transparent;border:1px solid var(--border);color:var(--critical);width:26px;height:26px;border-radius:8px;cursor:pointer;font-size:13px}
+.del:hover{background:rgba(208,59,59,.12);border-color:var(--critical)}
+
+/* ============ 空状态 / 提示 / 页脚 ============ */
+.empty-state{text-align:center;padding:46px 20px}
+.es-icon{font-size:40px}
+.es-title{font-size:15px;font-weight:700;margin:10px 0 2px}
+.es-sub{margin:0;font-size:13.5px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);opacity:0;pointer-events:none;transition:.25s;background:var(--toast-bg);color:var(--toast-ink);padding:11px 18px;border-radius:999px;box-shadow:var(--shadow);font-size:14px;z-index:50;max-width:90vw}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:var(--accent)}
+.toast.success::before{background:var(--good)}
+.toast.error::before{background:var(--critical)}
+.footer{margin-top:36px;border-top:1px solid var(--hairline);padding:22px 18px 40px;text-align:center;color:var(--muted);font-size:13px}
+.storage-warn{background:var(--warn-bg);border-radius:10px;padding:10px 14px;margin:0 auto 12px;max-width:560px;font-size:13px;color:var(--ink)}
+.footer-btns{display:flex;gap:10px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.ghost-btn{background:var(--surface);border:1px solid var(--border);color:var(--ink-2);padding:8px 16px;border-radius:10px;font-size:13px;cursor:pointer}
+.ghost-btn:hover{color:var(--ink);border-color:var(--baseline)}
+.ghost-btn.danger-btn{color:var(--critical)}
+.ghost-btn.danger-btn:hover{border-color:var(--critical)}
+
+/* ============ 响应式 ============ */
+@media (max-width:900px){
+  .entry-grid{grid-template-columns:1fr}
+  .preview{position:static}
+  .stat-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:560px){
+  .row2{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#entry">💧⚡<span>宿舍水电费登记</span></a>
+    <div class="topbar-right">
+      <nav class="tabs" aria-label="页面切换">
+        <button class="tab active" data-view="entry">📝 账单录入</button>
+        <button class="tab" data-view="history">📊 账单查询</button>
+      </nav>
+      <button id="theme-btn" class="icon-btn" title="切换深色模式" aria-label="切换深色模式">🌙</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- ============ 页面一：账单录入 ============ -->
+  <section id="view-entry" class="view active">
+    <div class="page-head">
+      <h1>账单录入</h1>
+      <p>填写本月表底数，系统自动以上期读数为基准计算用量与费用，数据保存在本机浏览器。</p>
+    </div>
+
+    <div class="entry-grid">
+      <form id="bill-form" class="card" novalidate>
+        <h2>📝 录入本月账单</h2>
+        <div class="row2">
+          <div class="field">
+            <label for="f-dorm">宿舍号</label>
+            <input id="f-dorm" list="dorm-list" placeholder="如：A101" autocomplete="off" required>
+            <datalist id="dorm-list"></datalist>
+            <p class="err" id="e-f-dorm"></p>
+          </div>
+          <div class="field">
+            <label for="f-month">月份</label>
+            <input id="f-month" type="month" required>
+            <p class="err" id="e-f-month"></p>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="f-elec">电表读数（度）</label>
+            <input id="f-elec" type="number" min="0" step="0.1" placeholder="如：1234.5" inputmode="decimal">
+            <p class="err" id="e-f-elec"></p>
+          </div>
+          <div class="field">
+            <label for="f-water">水表读数（吨）</label>
+            <input id="f-water" type="number" min="0" step="0.1" placeholder="如：56.8" inputmode="decimal">
+            <p class="err" id="e-f-water"></p>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="f-elec-price">电费单价（元/度）</label>
+            <input id="f-elec-price" type="number" min="0" step="0.01" value="0.55" inputmode="decimal">
+            <p class="err" id="e-f-elec-price"></p>
+          </div>
+          <div class="field">
+            <label for="f-water-price">水费单价（元/吨）</label>
+            <input id="f-water-price" type="number" min="0" step="0.01" value="3.50" inputmode="decimal">
+            <p class="err" id="e-f-water-price"></p>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary">💾 保存账单</button>
+      </form>
+
+      <aside class="card preview">
+        <h2>🧮 费用预览</h2>
+        <div class="pv-group">
+          <div class="pv-head">⚡ 电费</div>
+          <div class="pv-line"><span>上期读数</span><b id="pv-prev-elec">--</b></div>
+          <div class="pv-line"><span>本期用量</span><b id="pv-elec-usage">--</b></div>
+          <div class="pv-line"><span>本期电费</span><b id="pv-elec-fee">--</b></div>
+        </div>
+        <div class="pv-group">
+          <div class="pv-head">💧 水费</div>
+          <div class="pv-line"><span>上期读数</span><b id="pv-prev-water">--</b></div>
+          <div class="pv-line"><span>本期用量</span><b id="pv-water-usage">--</b></div>
+          <div class="pv-line"><span>本期水费</span><b id="pv-water-fee">--</b></div>
+        </div>
+        <div class="pv-total"><span>合计费用</span><b id="pv-total">--</b></div>
+        <div id="pv-note" class="pv-note"></div>
+      </aside>
+    </div>
+
+    <section class="card recent-card">
+      <h2>🕘 最近录入</h2>
+      <ul id="recent-list" class="recent-list"></ul>
+    </section>
+  </section>
+
+  <!-- ============ 页面二：账单查询 ============ -->
+  <section id="view-history" class="view">
+    <div class="page-head">
+      <h1>账单查询</h1>
+      <p>按宿舍号查看历史账单，展示每月水电用量与费用。</p>
+    </div>
+
+    <div class="card">
+      <h2>🔍 查询宿舍账单</h2>
+      <div class="search-row">
+        <input id="q-dorm" list="dorm-list" placeholder="输入宿舍号，如 A101" autocomplete="off">
+        <button id="q-btn" type="button" class="btn-primary btn-sm">查询</button>
+      </div>
+      <p class="chips-label" id="chips-label" hidden>已有账单的宿舍：</p>
+      <div id="dorm-chips" class="chips"></div>
+    </div>
+
+    <div id="query-result"></div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <p id="storage-warn" class="storage-warn" hidden>⚠ 浏览器本地存储不可用，数据仅保存在内存中，刷新页面后将丢失。</p>
+  <p>💾 数据保存在本机浏览器 localStorage 中，清除浏览器数据或更换浏览器会导致账单丢失，可定期导出备份。</p>
+  <div class="footer-btns">
+    <button id="btn-export" type="button" class="ghost-btn">⬇ 导出数据（JSON）</button>
+    <button id="btn-clear" type="button" class="ghost-btn danger-btn">🗑 清空全部数据</button>
+  </div>
+</footer>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+
+/* ============================================================
+   一、数据与计算核心（纯逻辑）
+   ============================================================ */
+const STORE_KEY = 'dormBillsData';
+
+const r1 = n => Math.round((n + Number.EPSILON) * 10) / 10;
+const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/** 宿舍号规范化：去首尾空格、转大写 */
+function normalizeDorm(s) { return String(s == null ? '' : s).trim().toUpperCase().replace(/\s+/g, ''); }
+
+/** 金额显示：¥ + 两位小数 */
+function fmtMoney(n) { return '¥' + r2(n).toFixed(2); }
+
+/** 紧凑数字：万以下完整显示，万以上用 K */
+function fmtShort(n) {
+  if (n >= 10000) return String(Math.round(n / 1000)) + 'K';
+  if (n >= 100) return String(Math.round(n));
+  if (n >= 1) return String(r1(n));
+  return String(r2(n));
+}
+
+/** 月份顺延一个月：'2026-12' -> '2027-01' */
+function nextMonth(ym) {
+  const m = /^(\d{4})-(\d{2})$/.exec(ym);
+  if (!m) return ym;
+  const d = new Date(Number(m[1]), Number(m[2]), 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+/** '2026-11' -> '2026年11月' */
+function monthText(ym) {
+  const m = /^(\d{4})-(\d{2})$/.exec(ym);
+  return m ? m[1] + '年' + Number(m[2]) + '月' : String(ym);
+}
+
+/**
+ * 计算账单：以上期表底数为基准计算用量与费用。
+ * 首次登记（无上期记录）时用量与费用记为 0。
+ */
+function calcBill(dorm, month, elecReading, waterReading, elecPrice, waterPrice, prev) {
+  const isFirst = !prev;
+  const elecUsage = isFirst ? 0 : r1(elecReading - prev.elecReading);
+  const waterUsage = isFirst ? 0 : r1(waterReading - prev.waterReading);
+  const elecFee = r2(elecUsage * elecPrice);
+  const waterFee = r2(waterUsage * waterPrice);
+  return { isFirst, elecUsage, waterUsage, elecFee, waterFee, totalFee: r2(elecFee + waterFee) };
+}
+
+/** 坐标轴刻度：返回 1/1.5/2/2.5/3/4/5/6/8/10 × 10^k 中不小于 v 的最小值 */
+function niceStep(v) {
+  if (!(v > 0)) return 1;
+  const pow = Math.pow(10, Math.floor(Math.log10(v)));
+  const f = v / pow;
+  const nf = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(x => x >= f - 1e-9) || 10;
+  return nf * pow;
+}
+
+function makeId() { return Date.now() * 1000 + Math.floor(Math.random() * 1000); }
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* ---------- 本地存储 ---------- */
+let storageBroken = false;
+
+function loadBills() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    storageBroken = true;
+    return [];
+  }
+}
+
+function saveBills(list) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); }
+  catch (e) { storageBroken = true; }
+}
+
+function addBill(bill) { const l = loadBills(); l.push(bill); saveBills(l); return bill; }
+function deleteBill(id) { saveBills(loadBills().filter(b => b.id !== id)); }
+function clearAll() { try { localStorage.removeItem(STORE_KEY); } catch (e) { storageBroken = true; } }
+
+/** 某宿舍的全部账单，按月份升序 */
+function billsOfDorm(dorm) {
+  return loadBills().filter(b => b.dorm === dorm).sort((a, b) => a.month.localeCompare(b.month));
+}
+
+/** 所有登记过的宿舍号，升序去重 */
+function allDorms() { return [...new Set(loadBills().map(b => b.dorm))].sort(); }
+
+function findBill(dorm, month) { return loadBills().find(b => b.dorm === dorm && b.month === month) || null; }
+
+/** 某宿舍在指定月份之前最近的一条账单（即上期表底数） */
+function findPrev(bills, dorm, month) {
+  let best = null;
+  for (const b of bills) {
+    if (b.dorm === dorm && b.month < month && (!best || b.month > best.month)) best = b;
+  }
+  return best;
+}
+
+/* 暴露核心函数，便于测试与调试 */
+globalThis.BillingCore = {
+  STORE_KEY, r1, r2, normalizeDorm, fmtMoney, fmtShort, nextMonth, monthText, calcBill,
+  loadBills, saveBills, addBill, deleteBill, clearAll, billsOfDorm, allDorms,
+  findBill, findPrev, niceStep, makeId, esc
+};
+
+/* ============================================================
+   二、界面逻辑（仅在浏览器中执行）
+   ============================================================ */
+if (typeof document !== 'undefined') {
+  const $ = id => document.getElementById(id);
+
+  const fDorm = $('f-dorm'), fMonth = $('f-month'), fElec = $('f-elec'), fWater = $('f-water'),
+        fElecPrice = $('f-elec-price'), fWaterPrice = $('f-water-price');
+  const pvPrevElec = $('pv-prev-elec'), pvPrevWater = $('pv-prev-water'),
+        pvElecUsage = $('pv-elec-usage'), pvWaterUsage = $('pv-water-usage'),
+        pvElecFee = $('pv-elec-fee'), pvWaterFee = $('pv-water-fee'),
+        pvTotal = $('pv-total'), pvNote = $('pv-note');
+  const recentList = $('recent-list'), chipsEl = $('dorm-chips'), chipsLabel = $('chips-label'),
+        qDorm = $('q-dorm'), resultEl = $('query-result');
+  const form = $('bill-form'), toastEl = $('toast'), themeBtn = $('theme-btn');
+
+  let curDorm = null;   // 当前查询的宿舍号
+  let toastTimer = null;
+
+  /* ---------- 视图切换（两个页面） ---------- */
+  function switchView(name) {
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === name));
+  }
+  window.addEventListener('hashchange', () => switchView(location.hash === '#history' ? 'history' : 'entry'));
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+    const h = '#' + t.dataset.view;
+    if (location.hash !== h) location.hash = h; else switchView(t.dataset.view);
+  }));
+
+  /* ---------- 提示消息 ---------- */
+  function toast(msg, type) {
+    toastEl.textContent = msg;
+    toastEl.className = 'toast show ' + (type || 'info');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+  }
+
+  /* ---------- 表单错误 ---------- */
+  function fieldErr(input, msg) {
+    input.classList.add('invalid');
+    const e = $('e-' + input.id);
+    if (e) e.textContent = msg;
+    input.focus();
+  }
+  function clearErr(input) {
+    input.classList.remove('invalid');
+    const e = $('e-' + input.id);
+    if (e) e.textContent = '';
+  }
+
+  /* ---------- 录入页：费用预览 ---------- */
+  function addNote(text, cls) {
+    const p = document.createElement('p');
+    if (cls) p.className = cls;
+    p.textContent = text;
+    pvNote.appendChild(p);
+  }
+
+  function refreshPreview() {
+    const dorm = normalizeDorm(fDorm.value);
+    const month = fMonth.value;
+
+    if (!dorm || !month) {
+      [pvPrevElec, pvPrevWater, pvElecUsage, pvWaterUsage, pvElecFee, pvWaterFee].forEach(el => el.textContent = '--');
+      pvTotal.textContent = '--';
+      pvNote.textContent = '';
+      addNote('填写宿舍号与月份后自动计算费用。', '');
+      return;
+    }
+
+    const all = loadBills();
+    const prev = findPrev(all, dorm, month);
+    const e = parseFloat(fElec.value), w = parseFloat(fWater.value);
+    const ep = parseFloat(fElecPrice.value), wp = parseFloat(fWaterPrice.value);
+    const hasE = Number.isFinite(e) && e >= 0, hasW = Number.isFinite(w) && w >= 0;
+    const okP = Number.isFinite(ep) && ep > 0 && Number.isFinite(wp) && wp > 0;
+    const c = calcBill(dorm, month, hasE ? e : 0, hasW ? w : 0, okP ? ep : 0, okP ? wp : 0, prev);
+
+    pvPrevElec.textContent = prev ? r1(prev.elecReading) + ' 度' : '—（无）';
+    pvPrevWater.textContent = prev ? r1(prev.waterReading) + ' 吨' : '—（无）';
+    pvElecUsage.textContent = hasE ? r1(c.elecUsage) + ' 度' : '--';
+    pvWaterUsage.textContent = hasW ? r1(c.waterUsage) + ' 吨' : '--';
+    pvElecFee.textContent = hasE && okP ? fmtMoney(c.elecFee) : '--';
+    pvWaterFee.textContent = hasW && okP ? fmtMoney(c.waterFee) : '--';
+    pvTotal.textContent = hasE && hasW && okP ? fmtMoney(c.totalFee) : '--';
+
+    pvNote.textContent = '';
+    if (!prev) {
+      addNote('首次登记：暂无历史记录，本次用量与费用记为 0，从下月起自动计算。', '');
+    } else {
+      addNote('以上期（' + monthText(prev.month) + '）表底数为基准计算用量。', '');
+      if (hasE && e < prev.elecReading) addNote('⚠ 电表读数低于上期（' + r1(prev.elecReading) + '），请核对是否抄错。', 'warn');
+      if (hasW && w < prev.waterReading) addNote('⚠ 水表读数低于上期（' + r1(prev.waterReading) + '），请核对是否抄错。', 'warn');
+    }
+    if (findBill(dorm, month)) addNote('⚠ 该宿舍此月份已有账单，重复保存会被拒绝，如需修改请先删除旧账单。', 'warn');
+  }
+
+  /* ---------- 录入页：保存账单 ---------- */
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const dorm = normalizeDorm(fDorm.value);
+    if (!dorm) return fieldErr(fDorm, '请输入宿舍号');
+    const month = fMonth.value;
+    if (!month) return fieldErr(fMonth, '请选择月份');
+    const elec = parseFloat(fElec.value), water = parseFloat(fWater.value);
+    const ep = parseFloat(fElecPrice.value), wp = parseFloat(fWaterPrice.value);
+    if (!Number.isFinite(elec) || elec < 0) return fieldErr(fElec, '请输入正确的电表读数（不小于 0）');
+    if (!Number.isFinite(water) || water < 0) return fieldErr(fWater, '请输入正确的水表读数（不小于 0）');
+    if (!Number.isFinite(ep) || ep <= 0) return fieldErr(fElecPrice, '请输入正确的电费单价（大于 0）');
+    if (!Number.isFinite(wp) || wp <= 0) return fieldErr(fWaterPrice, '请输入正确的水费单价（大于 0）');
+
+    if (findBill(dorm, month)) return toast('宿舍 ' + dorm + ' 的 ' + monthText(month) + ' 账单已存在', 'error');
+
+    const prev = findPrev(loadBills(), dorm, month);
+    const lowerE = prev && elec < prev.elecReading;
+    const lowerW = prev && water < prev.waterReading;
+    if (lowerE || lowerW) {
+      const msgs = [];
+      if (lowerE) msgs.push('电表读数（' + elec + '）低于上期（' + prev.elecReading + '）');
+      if (lowerW) msgs.push('水表读数（' + water + '）低于上期（' + prev.waterReading + '）');
+      if (!confirm(msgs.join('，') + '。\n读数低于上期可能是抄表错误或更换了新表，确定仍要保存吗？')) return;
+    }
+
+    const c = calcBill(dorm, month, elec, water, ep, wp, prev);
+    addBill({
+      id: makeId(), dorm, month,
+      elecReading: elec, waterReading: water,
+      elecPrice: ep, waterPrice: wp,
+      elecUsage: c.elecUsage, waterUsage: c.waterUsage,
+      elecFee: c.elecFee, waterFee: c.waterFee, totalFee: c.totalFee,
+      createdAt: Date.now()
+    });
+
+    toast('已保存 ' + dorm + ' ' + monthText(month) + ' 账单，合计 ' + fmtMoney(c.totalFee), 'success');
+
+    // 便于连续录入：保留宿舍号与单价，月份顺延，读数清空
+    fMonth.value = nextMonth(month);
+    fElec.value = ''; fWater.value = '';
+    renderRecent(); renderChips(); refreshPreview();
+    showStorageWarn();
+  });
+
+  /* ---------- 查询页 ---------- */
+  function defaultResult() {
+    resultEl.innerHTML =
+      '<div class="card empty-state"><div class="es-icon">📊</div>' +
+      '<p class="es-title">输入宿舍号，查看历史账单</p>' +
+      '<p class="es-sub">可查看每月用电、用水与费用明细</p></div>';
+  }
+
+  function renderResult(dorm) {
+    curDorm = dorm;
+    const bills = billsOfDorm(dorm);
+    if (!bills.length) {
+      resultEl.innerHTML =
+        '<div class="card empty-state"><div class="es-icon">🔍</div>' +
+        '<p class="es-title">宿舍 <b>' + esc(dorm) + '</b> 还没有账单记录</p>' +
+        '<p class="es-sub">去「账单录入」页登记第一条账单吧</p></div>';
+      return;
+    }
+
+    const totE = r1(bills.reduce((s, b) => s + b.elecUsage, 0));
+    const totW = r1(bills.reduce((s, b) => s + b.waterUsage, 0));
+    const totEFee = r2(bills.reduce((s, b) => s + b.elecFee, 0));
+    const totWFee = r2(bills.reduce((s, b) => s + b.waterFee, 0));
+    const totFee = r2(totEFee + totWFee);
+    const avg = r2(totFee / bills.length);
+
+    const rows = bills.map(b =>
+      '<tr>' +
+        '<td>' + monthText(b.month) + '</td>' +
+        '<td class="n">' + r1(b.elecReading) + '</td>' +
+        '<td class="n">' + r1(b.waterReading) + '</td>' +
+        '<td class="n">' + r1(b.elecUsage) + '</td>' +
+        '<td class="n">' + r1(b.waterUsage) + '</td>' +
+        '<td class="n">' + fmtMoney(b.elecFee) + '</td>' +
+        '<td class="n">' + fmtMoney(b.waterFee) + '</td>' +
+        '<td class="n"><b>' + fmtMoney(b.totalFee) + '</b></td>' +
+        '<td><button type="button" class="del" data-del-id="' + b.id + '" title="删除这条账单">✕</button></td>' +
+      '</tr>'
+    ).join('');
+
+    resultEl.innerHTML =
+      '<div class="card result-head"><h2>' + esc(dorm) + ' 的历史账单</h2>' +
+        '<span class="sub">共 ' + bills.length + ' 个月 · ' + monthText(bills[0].month) + ' 至 ' + monthText(bills[bills.length - 1].month) + '</span></div>' +
+      '<div class="stat-grid">' +
+        '<div class="stat card"><span class="st-label">累计费用</span><b class="st-value">' + fmtMoney(totFee) + '</b><span class="st-delta">月均 ' + fmtMoney(avg) + '</span></div>' +
+        '<div class="stat card"><span class="st-label">累计用电</span><b class="st-value">' + totE + '<small> 度</small></b></div>' +
+        '<div class="stat card"><span class="st-label">累计用水</span><b class="st-value">' + totW + '<small> 吨</small></b></div>' +
+        '<div class="stat card"><span class="st-label">账单月份</span><b class="st-value">' + bills.length + '<small> 个</small></b></div>' +
+      '</div>' +
+      '<div class="card chart-card">' +
+        '<div class="card-head"><h3>每月费用（元）</h3>' +
+          '<div class="legend"><span class="lg"><i class="sw s-elec"></i>电费</span>' +
+          '<span class="lg"><i class="sw s-water"></i>水费</span></div></div>' +
+        '<div class="chart-wrap">' + feeChartSVG(bills) + '<div class="chart-tip" hidden></div></div>' +
+      '</div>' +
+      '<div class="card table-card">' +
+        '<div class="card-head"><h3>账单明细</h3></div>' +
+        '<div class="table-wrap"><table>' +
+          '<thead><tr>' +
+            '<th>月份</th><th class="n">电表读数（度）</th><th class="n">水表读数（吨）</th>' +
+            '<th class="n">用电量（度）</th><th class="n">用水量（吨）</th>' +
+            '<th class="n">电费</th><th class="n">水费</th><th class="n">合计</th><th></th>' +
+          '</tr></thead>' +
+          '<tbody>' + rows + '</tbody>' +
+          '<tfoot><tr>' +
+            '<td>合计</td><td class="n">—</td><td class="n">—</td>' +
+            '<td class="n">' + totE + '</td><td class="n">' + totW + '</td>' +
+            '<td class="n">' + fmtMoney(totEFee) + '</td><td class="n">' + fmtMoney(totWFee) + '</td>' +
+            '<td class="n">' + fmtMoney(totFee) + '</td><td></td>' +
+          '</tr></tfoot>' +
+        '</table></div>' +
+      '</div>';
+
+    wireChart(resultEl.querySelector('.chart-wrap'), bills);
+  }
+
+  function runQuery() {
+    const dorm = normalizeDorm(qDorm.value);
+    if (!dorm) { qDorm.focus(); toast('请输入宿舍号', 'error'); return; }
+    renderResult(dorm);
+    renderChips();
+  }
+  $('q-btn').addEventListener('click', runQuery);
+  qDorm.addEventListener('keydown', e => { if (e.key === 'Enter') runQuery(); });
+
+  /* ---------- 图表 ---------- */
+  function feeChartSVG(bills) {
+    const W = 760, H = 300;
+    const padL = 56, padR = 16, padT = 20, padB = 52;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const baseY = padT + plotH;
+    const rawMax = Math.max(1, ...bills.map(b => b.elecFee + b.waterFee));
+    const step = niceStep(rawMax / 4);
+    const maxV = step * 4;
+    const y = v => padT + plotH * (1 - v / maxV);
+    const n = bills.length;
+    const slot = plotW / n;
+    const bw = Math.min(24, slot * 0.5);
+    const multiYear = new Set(bills.map(b => b.month.slice(0, 4))).size > 1;
+    const rot = n > 8;
+    const showTip = slot >= 48;
+    const gap = 2;
+
+    let s = '';
+    for (let i = 0; i <= 4; i++) {
+      const v = step * i;
+      const yy = y(v);
+      s += '<line class="grid" x1="' + padL + '" y1="' + yy + '" x2="' + (W - padR) + '" y2="' + yy + '"/>';
+      s += '<text class="ax-y" x="' + (padL - 10) + '" y="' + (yy + 4) + '" text-anchor="end">' + fmtShort(v) + '</text>';
+    }
+    s += '<line class="base" x1="' + padL + '" y1="' + baseY + '" x2="' + (W - padR) + '" y2="' + baseY + '"/>';
+
+    bills.forEach((b, i) => {
+      const cx = padL + slot * i + slot / 2;
+      const x0 = cx - bw / 2;
+      const eTop = y(b.elecFee);
+      const tTop = y(b.elecFee + b.waterFee);
+      const hE = baseY - eTop;
+      const hW = eTop - tTop;
+      if (hE > 0.5) {
+        const rt = hW > 0.5 ? 0 : 4; // 上方无水费段时，电费段顶部为数据端 → 圆角
+        s += '<path class="bar-seg s-elec" data-idx="' + i + '" d="' + segPath(x0, eTop, bw, hE, rt, 0) + '"/>';
+      }
+      if (hW > 0.5 + gap) {
+        s += '<path class="bar-seg s-water" data-idx="' + i + '" d="' + segPath(x0, tTop + gap, bw, hW - gap, 4, 0) + '"/>';
+      }
+      if (showTip && b.elecFee + b.waterFee > 0) {
+        s += '<text class="tip-val" x="' + cx + '" y="' + (tTop - 7) + '" text-anchor="middle">' + fmtShort(b.elecFee + b.waterFee) + '</text>';
+      }
+      const label = multiYear ? b.month.slice(2).replace('-', '/') : (Number(b.month.slice(5)) + '月');
+      if (rot) {
+        s += '<text class="ax-x" x="' + cx + '" y="' + (baseY + 18) + '" text-anchor="end" transform="rotate(-35 ' + cx + ' ' + (baseY + 18) + ')">' + label + '</text>';
+      } else {
+        s += '<text class="ax-x" x="' + cx + '" y="' + (baseY + 18) + '" text-anchor="middle">' + label + '</text>';
+      }
+    });
+
+    // 透明命中区：整列可悬停/键盘聚焦，比柱子本身更大
+    bills.forEach((b, i) => {
+      s += '<rect class="bar-hit" data-idx="' + i + '" x="' + (padL + slot * i) + '" y="' + padT + '" width="' + slot + '" height="' + plotH + '" fill="transparent" tabindex="0" role="img" aria-label="' + esc(b.month) + ' 电费' + fmtMoney(b.elecFee) + ' 水费' + fmtMoney(b.waterFee) + ' 合计' + fmtMoney(b.totalFee) + '"></rect>';
+    });
+
+    return '<svg class="chart-svg" viewBox="0 0 ' + W + ' ' + H + '">' + s + '</svg>';
+  }
+
+  /** 柱段路径：数据端圆角、基线端方角 */
+  function segPath(x, yTop, w, h, rt, rb) {
+    const p = [];
+    p.push('M ' + (x + rb) + ' ' + (yTop + h));
+    p.push(rb > 0 ? 'Q ' + x + ' ' + (yTop + h) + ' ' + x + ' ' + (yTop + h - rb) : 'L ' + x + ' ' + (yTop + h));
+    p.push('L ' + x + ' ' + (yTop + rt));
+    p.push(rt > 0 ? 'Q ' + x + ' ' + yTop + ' ' + (x + rt) + ' ' + yTop : 'L ' + (x + rt) + ' ' + yTop);
+    p.push('L ' + (x + w - rt) + ' ' + yTop);
+    p.push(rt > 0 ? 'Q ' + (x + w) + ' ' + yTop + ' ' + (x + w) + ' ' + (yTop + rt) : 'L ' + (x + w) + ' ' + (yTop + rt));
+    p.push('L ' + (x + w) + ' ' + (yTop + h - rb));
+    p.push(rb > 0 ? 'Q ' + (x + w) + ' ' + (yTop + h) + ' ' + (x + w - rb) + ' ' + (yTop + h) : 'L ' + (x + w - rb) + ' ' + (yTop + h));
+    p.push('Z');
+    return p.join(' ');
+  }
+
+  /** 图表交互：悬停/键盘聚焦显示提示 */
+  function wireChart(wrap, bills) {
+    const tip = wrap.querySelector('.chart-tip');
+    let hot = -1;
+
+    function setHot(on) {
+      wrap.querySelectorAll('.bar-seg').forEach(el => el.classList.toggle('hot', on && Number(el.dataset.idx) === hot));
+    }
+    function fillTip(b) {
+      tip.textContent = '';
+      const title = document.createElement('div');
+      title.className = 'tip-title';
+      title.textContent = monthText(b.month);
+      tip.appendChild(title);
+      [['s-elec', '电费', b.elecFee], ['s-water', '水费', b.waterFee]].forEach(([cls, label, val]) => {
+        const row = document.createElement('div');
+        row.className = 'tip-row';
+        const key = document.createElement('span');
+        key.className = 'tip-key ' + cls;
+        const v = document.createElement('b');
+        v.textContent = fmtMoney(val);
+        const l = document.createElement('span');
+        l.className = 'tip-label';
+        l.textContent = label;
+        row.append(key, v, l);
+        tip.appendChild(row);
+      });
+      const total = document.createElement('div');
+      total.className = 'tip-total';
+      const tl = document.createElement('span');
+      tl.textContent = '合计';
+      const tv = document.createElement('b');
+      tv.textContent = fmtMoney(b.elecFee + b.waterFee);
+      total.append(tl, tv);
+      tip.appendChild(total);
+    }
+    function moveTip(x, y) {
+      const r = wrap.getBoundingClientRect();
+      const lx = x - r.left, ty = y - r.top;
+      tip.style.left = (lx + 14) + 'px';
+      tip.style.top = (ty - tip.offsetHeight - 12) + 'px';
+      if (lx + 14 + tip.offsetWidth > r.width - 6) tip.style.left = (lx - tip.offsetWidth - 14) + 'px';
+      if (ty - tip.offsetHeight - 12 < 4) tip.style.top = (ty + 14) + 'px';
+    }
+    wrap.querySelectorAll('.bar-hit').forEach(hit => {
+      const i = Number(hit.dataset.idx);
+      hit.addEventListener('pointerenter', () => { hot = i; setHot(true); fillTip(bills[i]); tip.hidden = false; });
+      hit.addEventListener('pointerleave', () => { if (hot === i) { hot = -1; setHot(false); tip.hidden = true; } });
+      hit.addEventListener('focus', () => {
+        hot = i; setHot(true); fillTip(bills[i]); tip.hidden = false;
+        const r = hit.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+        moveTip(r.left - wr.left + r.width / 2, r.top - wr.top);
+      });
+      hit.addEventListener('blur', () => { hot = -1; setHot(false); tip.hidden = true; });
+    });
+    wrap.addEventListener('pointermove', e => { if (hot >= 0) moveTip(e.clientX, e.clientY); });
+  }
+
+  /* ---------- 查询页：宿舍号快捷选择 ---------- */
+  function renderChips() {
+    const dorms = allDorms();
+    chipsLabel.hidden = dorms.length === 0;
+    chipsEl.textContent = '';
+    const dl = $('dorm-list');
+    dl.textContent = '';
+    dorms.forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d;
+      dl.appendChild(opt);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (d === curDorm ? ' active' : '');
+      b.dataset.dorm = d;
+      b.textContent = d;
+      chipsEl.appendChild(b);
+    });
+  }
+
+  /* ---------- 录入页：最近录入 ---------- */
+  function renderRecent() {
+    const all = loadBills().sort((a, b) => b.month.localeCompare(a.month) || b.createdAt - a.createdAt);
+    recentList.textContent = '';
+    if (!all.length) {
+      const li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = '暂无记录，录入第一条账单吧 📝';
+      recentList.appendChild(li);
+      return;
+    }
+    all.slice(0, 6).forEach(b => {
+      const li = document.createElement('li');
+      li.className = 'recent-item';
+      li.dataset.recDorm = b.dorm;
+      li.tabIndex = 0;
+      li.setAttribute('role', 'button');
+      li.setAttribute('aria-label', '查看 ' + b.dorm + ' 的账单');
+      const d = document.createElement('span'); d.className = 'r-dorm'; d.textContent = b.dorm;
+      const m = document.createElement('span'); m.className = 'r-month'; m.textContent = monthText(b.month);
+      const det = document.createElement('span'); det.className = 'r-detail'; det.textContent = '电 ' + r1(b.elecUsage) + ' 度 · 水 ' + r1(b.waterUsage) + ' 吨';
+      const tot = document.createElement('b'); tot.className = 'r-total'; tot.textContent = fmtMoney(b.totalFee);
+      li.append(d, m, det, tot);
+      recentList.appendChild(li);
+    });
+  }
+
+  /* ---------- 全局事件委托：删除 / 快捷选择 / 最近记录跳转 ---------- */
+  document.addEventListener('click', e => {
+    const del = e.target.closest('[data-del-id]');
+    if (del) {
+      const id = Number(del.dataset.delId);
+      const b = loadBills().find(x => x.id === id);
+      if (!b) return;
+      if (!confirm('确定删除 ' + b.dorm + ' 的 ' + monthText(b.month) + ' 账单吗？')) return;
+      deleteBill(id);
+      toast('已删除 ' + b.dorm + ' ' + monthText(b.month) + ' 账单', 'success');
+      renderRecent(); renderChips(); refreshPreview();
+      if (curDorm) renderResult(curDorm);
+      return;
+    }
+    const chip = e.target.closest('.chip');
+    if (chip) {
+      qDorm.value = chip.dataset.dorm;
+      renderResult(chip.dataset.dorm);
+      renderChips();
+      return;
+    }
+    const rec = e.target.closest('[data-rec-dorm]');
+    if (rec) {
+      qDorm.value = rec.dataset.recDorm;
+      const h = '#history';
+      if (location.hash !== h) location.hash = h; else switchView('history');
+      renderResult(rec.dataset.recDorm);
+      renderChips();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      const rec = e.target.closest('[data-rec-dorm]');
+      if (rec) rec.click();
+    }
+  });
+
+  /* ---------- 数据管理：导出 / 清空 ---------- */
+  $('btn-export').addEventListener('click', () => {
+    const data = loadBills();
+    if (!data.length) return toast('暂无数据可导出', 'info');
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '宿舍水电账单备份.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast('已导出 ' + data.length + ' 条账单', 'success');
+  });
+
+  $('btn-clear').addEventListener('click', () => {
+    if (!loadBills().length) return toast('暂无数据，无需清空', 'info');
+    if (!confirm('确定要清空全部账单数据吗？此操作不可恢复！')) return;
+    clearAll();
+    curDorm = null;
+    qDorm.value = '';
+    defaultResult();
+    renderRecent(); renderChips(); refreshPreview();
+    toast('已清空全部数据', 'success');
+  });
+
+  /* ---------- 深浅色切换 ---------- */
+  function effDark() {
+    return document.documentElement.dataset.theme === 'dark' ||
+      (!document.documentElement.dataset.theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function syncThemeBtn() {
+    const dark = effDark();
+    themeBtn.textContent = dark ? '☀️' : '🌙';
+    themeBtn.title = dark ? '切换到浅色模式' : '切换到深色模式';
+    themeBtn.setAttribute('aria-label', themeBtn.title);
+  }
+  themeBtn.addEventListener('click', () => {
+    document.documentElement.dataset.theme = effDark() ? 'light' : 'dark';
+    syncThemeBtn();
+  });
+  syncThemeBtn();
+
+  /* ---------- 存储可用性提示 ---------- */
+  function showStorageWarn() {
+    if (storageBroken) $('storage-warn').hidden = false;
+  }
+
+  /* ---------- 表单联动 ---------- */
+  [fDorm, fMonth, fElec, fWater, fElecPrice, fWaterPrice].forEach(el => {
+    el.addEventListener('input', () => { clearErr(el); refreshPreview(); });
+  });
+
+  /* ---------- 初始化 ---------- */
+  function init() {
+    const now = new Date();
+    fMonth.value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    switchView(location.hash === '#history' ? 'history' : 'entry');
+    defaultResult();
+    renderRecent();
+    renderChips();
+    refreshPreview();
+    try {
+      const k = STORE_KEY + '__t';
+      localStorage.setItem(k, '1');
+      localStorage.removeItem(k);
+    } catch (e) { storageBroken = true; }
+    showStorageWarn();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+}
+</script>
+</body>
+</html>
